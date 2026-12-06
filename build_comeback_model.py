@@ -37,7 +37,6 @@ model = ModelSpec(comeback_dataset.columns.drop(
     intercept = False)                                          #removes identifiers from model matrix, #builds model from specified columns of comeback_dataset 
 X = model.fit_transform(comeback_dataset)                       #fits dataset to 
 features = list(X.columns)                                      #creats obj with feature names
-X_num = numpy.asarray(X)                                        #transforms X into a matrix
 
 #training/test dataset creation
 (X_train, 

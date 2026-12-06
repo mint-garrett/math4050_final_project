@@ -9,7 +9,7 @@ Features          : PRE-MATCH information only (Elo, form, bookmaker odds/lines,
                     and each team's rolling goals for/against from PRIOR matches).
                     Nothing from the match being predicted leaks into the features.
 
-Usage:  python build_goals_model.py
+Usage:  python build_goals_model_linear_regression,py and build_goals_model_nn.py
 """
 import numpy as np
 import pandas as pd
