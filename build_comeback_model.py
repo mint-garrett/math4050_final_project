@@ -159,3 +159,65 @@ print(results[["param_min_samples_leaf", "param_max_features",
                "mean_train_score", "mean_test_score", "std_test_score"]].rename(
     columns={"mean_train_score": "mean_train_roc_auc", "mean_test_score": "mean_test_roc_auc"}))
 print(f"full results output {results}")
+
+"""
+
+---begin null model metrics---
+
+
+base rate (train): 0.2568141796187122
+null test error:   0.25858603903354027
+null test accuracy:     0.7414139609664597
+[[16601     0]
+ [ 5790     0]]
+              precision    recall  f1-score   support
+
+           0       0.74      1.00      0.85     16601
+           1       0.00      0.00      0.00      5790
+
+    accuracy                           0.74     22391
+   macro avg       0.37      0.50      0.43     22391
+weighted avg       0.55      0.74      0.63     22391
+
+null AUC: 0.5
+---end null model metrics---
+
+---untuned comeback_forest parameters---
+
+
+test_mse:  0.25532580054486176
+train_mse 0.0
+r^2 -0.3317689000360904
+accuracy 0.7445848778527087
+roc auc score 0.7172390461943373
+[[15968   633]
+ [ 5086   704]]
+              precision    recall  f1-score   support
+
+           0       0.76      0.96      0.85     16601
+           1       0.53      0.12      0.20      5790
+
+    accuracy                           0.74     22391
+   macro avg       0.64      0.54      0.52     22391
+weighted avg       0.70      0.74      0.68     22391
+
+---end untuned comeback_forest parameters---
+
+---tuned model results---
+test AUC 0.7323854848205557
+confusion matrix at classifcation threshold of .5:
+[[9796 6805]
+ [1468 4322]]
+classifcation report from best_model:
+              precision    recall  f1-score   support
+
+           0       0.87      0.59      0.70     16601
+           1       0.39      0.75      0.51      5790
+
+    accuracy                           0.63     22391
+   macro avg       0.63      0.67      0.61     22391
+weighted avg       0.75      0.63      0.65     22391
+
+the parameters of best_model from KFCV: {'max_features': 8, 'min_samples_leaf': 200}
+the mean cross-validated ROC AUC score of the best_model: 0.7284546043080025
+"""
