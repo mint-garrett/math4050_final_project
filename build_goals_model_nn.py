@@ -24,6 +24,7 @@ from sklearn.model_selection import (cross_val_score,
                                      GridSearchCV,
                                      train_test_split)
 from sklearn.preprocessing import StandardScaler
+from sklearn.pipeline import Pipeline
 from sklearn.metrics import r2_score, mean_squared_error
 
 #initial setup
@@ -88,7 +89,7 @@ def build_model(input, hidden_layers, learning_rate, regularization,
 #function for training model - from ann_two_moons_lab
 def train_model(X_fit, y_fit, hidden_layers, 
                 X_val, y_val,
-                epochs=160, batch_size=32,
+                epochs=200, batch_size=32,
                 learning_rate=0.001, regularization="none",
                 penalty_strength=0.001, dropout_rate=0.0,
                 early_stopping=False, patience=25):
@@ -152,7 +153,6 @@ finding_best = GridSearchCV(
     scoring = "neg_mean_squared_error",
     cv = cv_parameters,
     n_jobs= -1,
-    verbose=2,
     return_train_score= True)
 
 finding_best.fit(X_train_floatNscaled, y_train)
@@ -160,9 +160,10 @@ finding_best.fit(X_train_floatNscaled, y_train)
 best_model = finding_best.best_estimator_
 kfcv_test_yhat = best_model.predict(X_test_floatNscaled)
 best_kfcv_test_mse = mean_squared_error(y_test, kfcv_test_yhat)
+best_params = best_model.get_params()
 
 results = pandas.DataFrame(finding_best.cv_results_)
-table = pandas.DataDrame({
+table = pandas.DataFrame({
     "hidden_layers": results["param_hidden_layer_sizes"],
     "activation": results["param_activation"],
     "alpha": results["param_alpha"],
@@ -173,91 +174,107 @@ pandas.set_option("display.max_rows", None, "display.width", 200)
 
 print("\n---begin kfcv tuned nn model values---\n")
 print(table)
-print(f"best model parameters: {best_model.best_params}")
+print(f"best model parameters: {best_params}")
 print(f"best model test mse {best_kfcv_test_mse}")
 print("\n---end kfcv tuned nn model values---\n")
 
-#to do, nn on PCA components
-
 ## PCA on all X feature matrices
-"""
+
 pca = PCA(n_components=.95).fit(X_train_floatNscaled)
 X_trainPCA = pca.transform(X_train_floatNscaled).astype('float32')
-X_validationPCA = pca.transform(X_val_floatNscaled).astype('float32')
 X_testPCA = pca.transform(X_test_floatNscaled).astype('float32')
 
-(pca_model1, pca_history1, pca_best_epoch, pca_used_epoch) = train_model(
-    X_trainPCA, y_train, hidden_layers=[15, 7], 
-    X_val = X_validationPCA, y_val =y_validation,
-    epochs=200, early_stopping=True, patience=25,
-)
+pca_pipe = Pipeline([
+    ("pca", PCA()),
+    ("mlp", MLPRegressor(
+        hidden_layer_sizes=best_params["hidden_layer_sizes"],
+        activation=best_params["activation"],
+        alpha=best_params["alpha"],
+        max_iter=200, early_stopping=True,
+        n_iter_no_change=15, random_state=0)),
+])
 
-pca_test_loss, pca_test_mse, pca_test_r2 = model1.evaluate(X_test_floatNscaled, y_test, verbose=2)
-
-print("---begin pca neural network values---")
-print(f"best epoch: {pca_best_epoch}, epochs actually run: {pca_used_epoch}")
-print(f"train mse: {pca_history1['mse'][pca_best_epoch-1]}")
-print(f"val mse: {pca_history1['val_mse'][pca_best_epoch-1]}")
-print(f"val r^2: {pca_history1['val_r2'][pca_best_epoch-1]}")
-print(f"test mse: {pca_test_mse}")
-print(f"test r^2: {pca_test_r2}")
-print("---end pca neural network values---")
-
-## to do, kfcv on PCA nn
-
-pca_kfcv_parameters = {"early_stopping": [True, False],
-                   "hidden_layer_sizes":[(10,), (20,), (10,20), (20,10)],
-                   "alpha":[.1, .01, .001, .0001, .00001, .000001],
-                   "activation":['relu', 'tanh', 'logistic']
-                   }
-
-pca_cv_parameters = KFold(n_splits = 5, shuffle = True, random_state = 0)
-
-pca_sample_nn = MLPRegressor()
+pca_kfcv_parameters = {"pca__n_components": list(range(1, 11))}
 
 pca_finding_best = GridSearchCV(
-    sample_nn,
-    kfcv_parameters,
-    scoring = "neg_mean_squared_error",
-    cv = cv_parameters,
-    n_jobs= -1,
-    verbose=2,
-    return_train_score= True)
+    pca_pipe, pca_kfcv_parameters,
+    scoring="neg_mean_squared_error",
+    cv=KFold(n_splits=5, shuffle=True, random_state=0),
+    n_jobs=-1, verbose=1, return_train_score=True)
 
 pca_finding_best.fit(X_train_floatNscaled, y_train)
 
-pca_best_model = finding_best.best_estimator_
-pca_kfcv_test_yhat = best_model.predict(X_test_floatNscaled)
-pca_best_kfcv_test_mse = mean_squared_error(y_test, kfcv_test_yhat)
+pca_best_model = pca_finding_best.best_estimator_
+pca_best_kfcv_test_mse = mean_squared_error(
+    y_test, pca_best_model.predict(X_test_floatNscaled))
 
-results = pandas.DataFrame(finding_best.cv_results_)
-table = pandas.DataDrame({
-    "hidden_layers": results["param_hidden_layer_sizes"],
-    "activation": results["param_activation"],
-    "alpha": results["param_alpha"],
-    "avg_cv_mse_across_5_folds": -results["mean_train_score"],
-    "avg_train_mse_across_folds": -results["mean_train_score"],
+pca_results = pandas.DataFrame(pca_finding_best.cv_results_)
+pca_table = pandas.DataFrame({
+    "n_pcs": pca_results["param_pca__n_components"],
+    "avg_cv_mse_across_5_folds": -pca_results["mean_test_score"],
+    "cv_mse_std": pca_results["std_test_score"],
+    "avg_train_mse_across_folds": -pca_results["mean_train_score"],
 }).sort_values("avg_cv_mse_across_5_folds").reset_index(drop=True)
-pandas.set_option("display.max_rows", None, "display.width", 200)
 
-print("\n---begin kfcv tuned nn model values---\n")
-print(table)
-print(f"best model parameters: {best_model.best_params}")
-print(f"best model test mse {best_kfcv_test_mse}")
-print("\n---end kfcv tuned nn model values---\n")
+test_mse_for_k = []
+for n_pcs in pca_table["n_pcs"]:
+    pipe = Pipeline([
+        ("pca", PCA(n_components=n_pcs)),
+        ("mlp", MLPRegressor(
+            hidden_layer_sizes=best_params["hidden_layer_sizes"],
+            activation=best_params["activation"],
+            alpha=best_params["alpha"],
+            max_iter=200, early_stopping=True,
+            n_iter_no_change=15, random_state=0)),
+    ])
+    pipe.fit(X_train_floatNscaled, y_train)
+    X_test_pca = PCA(n_components=n_pcs).fit(X_train_floatNscaled).transform(X_test_floatNscaled)
+    y_pred_pca = pipe.predict(X_test_floatNscaled)
+    test_mse_for_k.append(mean_squared_error(y_test, y_pred_pca))
+pca_table['test_mse_for_k'] = test_mse_for_k
+
+print("---begin pca neural network values---")
+print(pca_table)
+print("best params:", pca_finding_best.best_params_)
+print("best model test mse:", pca_best_kfcv_test_mse)
+print("---begin pca neural network values---")
+
+
 """
-## to do plot results
+---begin null model---
 
-
-"""
 null model test mse 2.7406244607884847
 null model test r^2 -0.00026266027349297616
-best epoch: 26, epochs actually run: 26
-train mse: 2.5672531127929688
-val mse: 2.5636801719665527
-val r^2: 0.046151697635650635
-test mse: 2.6154284477233887
-test r^2: 0.04543095827102661
 
+---end null model---
+---begin neural network values---
+best epoch: 35, epochs actually run: 35
+train mse: 2.5665078163146973
+val mse: 2.571014404296875
+val r^2: 0.04342293739318848
+test mse: 2.619032382965088
+test r^2: 0.04411560297012329
+---end neural network values---
+
+best model parameters: {'activation': 'logistic', 'alpha': 0.1, 'batch_size': 'auto', 'beta_1': 0.9, 'beta_2': 0.999, 'early_stopping': False, 'epsilon': 1e-08, 'hidden_layer_sizes': (10, 20), 'learning_rate': 'constant', 'learning_rate_init': 0.001, 'loss': 'squared_error', 'max_fun': 15000, 'max_iter': 200, 'momentum': 0.9, 'n_iter_no_change': 10, 'nesterovs_momentum': True, 'power_t': 0.5, 'random_state': None, 'shuffle': True, 'solver': 'adam', 'tol': 0.0001, 'validation_fraction': 0.1, 'verbose': False, 'warm_start': False}
+best model test mse 2.6086121491090037
+
+---end kfcv tuned nn model values---
+
+---begin pca neural network values---
+   n_pcs  avg_cv_mse_across_5_folds  cv_mse_std  avg_train_mse_across_folds  test_mse_for_k
+0      9                   2.569553    0.011056                    2.568286        2.609166
+1     10                   2.569811    0.011311                    2.568671        2.608228
+2      8                   2.576794    0.010036                    2.575844        2.616477
+3      7                   2.584647    0.011910                    2.583106        2.625486
+4      6                   2.587945    0.010768                    2.586496        2.630045
+5      5                   2.588585    0.011844                    2.587471        2.630720
+6      4                   2.589467    0.010066                    2.588309        2.630399
+7      3                   2.593144    0.010590                    2.592729        2.631989
+8      2                   2.651977    0.011528                    2.650905        2.698758
+9      1                   2.660834    0.010934                    2.660125        2.705007
+best params: {'pca__n_components': 9}
+best model test mse: 2.6091664295197767
+---begin pca neural network values---
 
 """

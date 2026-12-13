@@ -21,13 +21,6 @@ Dataset design choices:
 
 * The response variable `comeback` is defined as the trailing team wins or draws at full time
 
-* Leakage: FTResult / HTResult are NOT written to the output, and the raw
-  home/away columns (odds, Elo, form) are replaced by trailing/leading versions.
-
-* Team names, division, form and rolling goals history are added as features.
-  Rolling history uses PRIOR matches only (shift(1)), so nothing from the match
-  itself leaks in.
-
 """
 import numpy
 import pandas

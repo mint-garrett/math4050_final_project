@@ -34,8 +34,8 @@ for col in categorical_columns:
     comeback_dataset[col] = comeback_dataset[col].astype('category')
 model = ModelSpec(comeback_dataset.columns.drop(
     ['match_id','MatchDate','Division','comeback',"trailing_team", 'leading_team']), 
-    intercept = False)                                          #removes identifiers from model matrix, #builds model from specified columns of comeback_dataset 
-X = model.fit_transform(comeback_dataset)                       #fits dataset to 
+    intercept = False)                                          #removes identifiers from model matrix,  
+X = model.fit_transform(comeback_dataset)                       #builds model from specified columns of comeback_dataset
 features = list(X.columns)                                      #creats obj with feature names
 
 #training/test dataset creation
