@@ -1,0 +1,18 @@
+### Conclusions
+
+In this script, there are also three models, the null model (aka dummy), the base model (aka base) and the best model as set forth by KFCV (aka outcomeBest). The logistic regression model seeks to use numeric inputs to predict a class output, which takes the form of H, D, or A for a home win, draw or away win. Scikit-learn supports multi-class predictions out of the box, so making this happen was very easy. This dataset and model differs a little bit from the last ones, because this dataset is very dependent on the order of the matches played, because all of the FormX features depend on it.
+
+The null model is an sklearn.dummy.DummyClassifier that predicts based on the most frequent output class, which in this case is a home win. As a result the model has the following characteristics:
+1. Test accuracy of .431 - the accuracy parameter determines how accurate overall a classification model, so this dummy model is accurate 43.1% of the time.
+2. Test log loss of 1.079 - log loss is measures the difference between predicted and real values, just like MSE, but in a logarithmic scale. Lower log loss correlates to a more accurate model.
+3. Test misclassifcation rate: 56.8442, derived from total misclassifications / total classifications, or (12846 + 11032) / (12846 + 11032 + 18128) 
+
+The base model is a logistic regression model, and it is better than the null model because it is actually predicting things based on the features. The model does not predict a draw at all because a draw is less statistically possible than the combination of a win or loss, and in the data there are much more wins and losses versus draws. 
+Base model metrics:
+1. Test Accuracy  - 49.91 %, which increases most likely due to the high increase in predictive power over the null model.
+2. Test Log Loss - 1.016, which decreases a good amount relative to the scale of the model, and signifies the model is closing the gap between real and predicted values.
+3. Test misclassification rate - 50.09%, a good decrease from the null model.
+
+To see how far off the base model is from the optimal model for this dataset and task, I used an equivalent to KFCV, which is the Time Series Split, which splits data based on the dates. KFCV would be unsuitable because this data is time dependent. Regardless, I tried to test a few parameters, such as the max iterations, the optimization solver and the C coefficient. The max iteration parameter defines the maximum amount of iterations that the optimization solver is allowed to have before the model converges. The optimization solver parameter simply changes which algorithm is used to solve for the logistic curve model. Lastly, the C coefficient is like a slack parameter for the logistic regression model, which allows for some misclassifications within a margin if they benefit the model's overall accuracy.
+
+The parameters of this tuned model were the exact same as the base model, which tells me that the optimal parameters were the default values of C, max_iter and solver. The best C was 1, which most likely stems from the data being quite noisly, and having lots of "slack" helps there. Max_iter being 100 was the lowest value tested, meaning the model converged very quickly, maybe due to how simple the trend was to predict. The default optimization problem - solving algorithm , 'lbfgs', is described as the general purpose solver that works well with most applications.
